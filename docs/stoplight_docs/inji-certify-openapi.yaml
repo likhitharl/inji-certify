@@ -91,7 +91,7 @@ paths:
                         name: land statement for data integrity
                         logo:
                           alt_text: land statement Logo
-                          url: 'https://www.example.com/inji-config/logos/agro-vertias-logo.png'
+                          uri: 'https://www.example.com/inji-config/logos/agro-vertias-logo.png'
                         text_color: '#000000'
                         locale: en
                     credentialFormat: ldp_vc
@@ -204,7 +204,7 @@ paths:
                       name: land statement for data integrity
                       logo:
                         alt_text: land statement Logo
-                        url: 'https://www.example.com/inji-config/logos/agro-vertias-logo.png'
+                        uri: 'https://www.example.com/inji-config/logos/agro-vertias-logo.png'
                       text_color: '#000000'
                       locale: en
                   credentialFormat: ldp_vc
@@ -417,7 +417,7 @@ paths:
       servers:
         - url: 'http://localhost:8090/v1/certify'
           description: Generated server url
-  /issuance/nonce:
+  /nonce:
     post:
       tags:
         - 'Nonce Controller'
@@ -583,11 +583,52 @@ paths:
                     credentials:
                       - credential: eyJ4NXQjUzI1NiI6InAxRkps....
         '400':
-          description: Bad Request
+          description: >-
+            The credential request was rejected. Among the error codes, four tell apart what is
+            wrong with the requested credential. A credential_configuration_id that this credential
+            issuer does not offer is answered with unknown_credential_configuration (OpenID4VCI 1.0,
+            section 8.3.1.2). One the issuer offers, but outside the access token's scope, is
+            answered with invalid_scope. A non-blank credential_identifier sent without
+            credential_configuration_id is answered with unknown_credential_identifier: this
+            credential issuer never returns credential_identifiers in a token response. A request
+            with neither credential_configuration_id nor credential_identifier, with a blank one, or
+            with both (OpenID4VCI 1.0, section 8.2) is malformed and answered with
+            invalid_credential_request.
           content:
             '*/*':
               schema:
                 $ref: '#/components/schemas/VCError'
+              examples:
+                unknownCredentialConfiguration:
+                  summary: The credential_configuration_id is not offered by this issuer
+                  value:
+                    error: unknown_credential_configuration
+                    error_description: 'The requested credential configuration is unknown: this credential issuer does not offer the given credential_configuration_id.'
+                outsideTokenScopeDataProvider:
+                  summary: Configuration outside token scope in DataProvider mode
+                  value:
+                    error: invalid_scope
+                    error_description: No credential mapping found for the provided scope.
+                outsideTokenScopeVCIssuance:
+                  summary: Configuration outside token scope in VCIssuance mode
+                  value:
+                    error: invalid_scope
+                    error_description: invalid_scope
+                unknownCredentialIdentifier:
+                  summary: The request carries a credential_identifier
+                  value:
+                    error: unknown_credential_identifier
+                    error_description: 'The requested credential identifier is unknown: this credential issuer does not return credential_identifiers in its token response, so credential_configuration_id must be used.'
+                bothIds:
+                  summary: The request carries both credential_identifier and credential_configuration_id
+                  value:
+                    error: invalid_credential_request
+                    error_description: credential_identifier and credential_configuration_id must not both be present.
+                missingCredentialConfigurationId:
+                  summary: The request has no credential_configuration_id
+                  value:
+                    error: invalid_credential_request
+                    error_description: credential_configuration_id is required.
         '401':
           description: >-
             The access token or the DPoP proof was rejected. The WWW-Authenticate header
@@ -595,16 +636,25 @@ paths:
             retry as Bearer - which it must not do for a bound token. invalid_dpop_proof
             means the DPoP proof failed one of the checks of RFC 9449 section 4.3. A
             sender-constrained (cnf.jkt) token presented as Bearer answers invalid_token
-            instead, because no proof took part in that request.
+            instead, because no proof took part in that request. Under the DPoP scheme, a
+            valid proof with a token that is not bound to its key (no cnf, no cnf.jkt, or
+            a different key) also answers invalid_token, because the token is at fault. On a
+            deployment with mosip.certify.dpop.enabled=false, a DPoP-scheme request is
+            refused with invalid_token and "DPoP is not supported by this deployment. Use a
+            Bearer token.", before the access token or request body is examined, and a
+            DPoP-bound token presented as Bearer is still refused.
           headers:
             WWW-Authenticate:
               description: >-
                 Challenge in the caller's scheme, carrying error and error_description.
                 algs lists the signature algorithms this issuer accepts on a proof and is a
-                DPoP parameter only. It is on the DPoP challenge for invalid_dpop_proof, and,
-                when a DPoP-bound token is presented as Bearer, on a separate DPoP challenge
-                telling the client to retry under DPoP (RFC 9449 section 7.2). Other
-                failures carry no algs.
+                DPoP parameter only. It is on the DPoP challenge for invalid_dpop_proof and
+                for a token not bound to the proof key (RFC 9449 section 7.1), and, when a
+                DPoP-bound token is presented as Bearer, on a separate DPoP challenge telling
+                the client to retry under DPoP (RFC 9449 section 7.2). Other failures carry
+                no algs. With DPoP disabled the challenge is always Bearer and never carries
+                algs, for example: Bearer error="invalid_token", error_description="DPoP is
+                not supported by this deployment. Use a Bearer token."
               schema:
                 type: string
               examples:
@@ -613,6 +663,11 @@ paths:
                   value: >-
                     DPoP error="invalid_dpop_proof", error_description="DPoP proof htu does
                     not match the request URI", algs="ES256 ES384 ES512 RS256 PS256 EdDSA"
+                tokenNotBoundToProofKey:
+                  summary: A valid DPoP proof with a token not bound to its key
+                  value: >-
+                    DPoP error="invalid_token", error_description="Access token is not
+                    DPoP-bound: cnf claim is missing", algs="ES256 ES384 ES512 RS256 PS256 EdDSA"
                 boundTokenAsBearer:
                   summary: A DPoP-bound access token was presented as Bearer
                   value: >-
@@ -710,7 +765,7 @@ paths:
                       name: land statement for data integrity
                       logo:
                         alt_text: land statement Logo
-                        url: 'https://www.example.com/inji-config/logos/agro-vertias-logo.png'
+                        uri: 'https://www.example.com/inji-config/logos/agro-vertias-logo.png'
                       text_color: '#000000'
                       locale: en
                   credentialFormat: ldp_vc
@@ -749,7 +804,7 @@ paths:
                       background_image:
                         uri: 'https://www.example.com/inji/mosip-logo.png'
                       logo:
-                        url: 'https://www.example.com/inji/mosip-logo.png'
+                        uri: 'https://www.example.com/inji/mosip-logo.png'
                         alt_text: a square logo of MOSIP
                       background_color: '#5F8A8B'
                       text_color: '#7C4616'
@@ -801,7 +856,7 @@ paths:
                   keyManagerRefId: ED25519_SIGN
                   signatureAlgo: EdDSA
                   cryptographicBindingMethodsSupported:
-                    - 'did:jwk'
+                    - 'jwk'
                   proofTypesSupported:
                     jwt:
                       proof_signing_alg_values_supported:
@@ -814,7 +869,7 @@ paths:
                     - name: STATEMENT OF THE STATUS OF INFORMATION DECLARED IN CAR
                       locale: en
                       logo:
-                        url: 'https://www.example.com/inji-config/logos/agro-vertias-logo.png'
+                        uri: 'https://www.example.com/inji-config/logos/agro-vertias-logo.png'
                         alt_text: CAR logo
                       background_image:
                         uri: 'https://www.example.com/inji-config/logos/agro-vertias-logo.png'
@@ -1039,7 +1094,7 @@ paths:
                     - name: Insurance_eccr1
                       locale: en
                       logo:
-                        url: 'https://example.github.io/logos/logo.png'
+                        uri: 'https://example.github.io/logos/logo.png'
                         alt_text: a square logo
                       background_color: '#EBFAFF'
                       text_color: '#000000'
@@ -1153,7 +1208,7 @@ paths:
       tags:
         - Well-known
       summary: Issuer metadata
-      description: 'This endpoint provides metadata about the credential issuer and the supported credential configurations. The response structure adapts based on the version query parameter, allowing clients to discover issuer capabilities and supported credential types for different OID4VCI versions. The response will be as per the applicable OID4VCI specification, for e.g. for draft 13 of OID4VCI, the specification to be referred is https://openid.net/specs/openid-4-verifiable-credential-issuance-1_0-ID1.html#name-credential-issuer-metadata-p A credential configuration that cannot be advertised, for example an mso_mdoc configuration whose signing algorithm has no supported COSE equivalent, is left out of credential_configurations_supported and logged on the server; the other configurations are still returned. Such configurations are also reported in the log at startup.'
+      description: 'This endpoint provides metadata about the credential issuer and the supported credential configurations, as defined by OpenID4VCI 1.0 (https://openid.net/specs/openid-4-verifiable-credential-issuance-1_0-final.html#section-12.2). A credential configuration that cannot be advertised, for example an mso_mdoc configuration whose signing algorithm has no supported COSE equivalent, is left out of credential_configurations_supported and logged on the server; the other configurations are still returned. Such configurations are also reported in the log at startup.'
       operationId: getCredentialIssuerMetadata
       responses:
         '200':
@@ -1267,9 +1322,8 @@ paths:
                   credentialStatus:
                     statusPurpose: revocation
                     statusListIndex: 5
-                    id: 'http://localhost:8090/v1/certify/status-list/7bf52e81-f3bb-40ec-a0f9-a714847fd067#5'
                     type: BitstringStatusListEntry
-                    statusListCredential: 'http://localhost:8090/v1/certify/status-list/7bf52e81-f3bb-40ec-a0f9-a714847fd067'
+                    statusListCredential: '7bf52e81-f3bb-40ec-a0f9-a714847fd067'
                   status: false
       responses:
         '200':
@@ -1290,7 +1344,7 @@ paths:
         '403':
           description: Forbidden - Caller does not have permission.
         '404':
-          description: Not Found - The specified credentialId or statusListCredential does not exist.
+          description: 'Not Found - No status list credential exists for the given statusListCredential ID.'
         '409':
           description: 'Conflict - The requested status update cannot be performed.'
         '500':
@@ -1526,7 +1580,8 @@ components:
       description: >-
         A DPoP-bound access token (RFC 9449), presented with a proof of possession in the
         DPoP header. The proof must be signed by the key whose thumbprint appears in the
-        token's cnf.jkt claim.
+        token's cnf.jkt claim. Offered only while mosip.certify.dpop.enabled is true, the
+        default.
   schemas:
     CredentialConfigurationDTO:
       type: object
@@ -1539,7 +1594,13 @@ components:
       properties:
         vcTemplate:
           type: string
-          description: Base64 encoded template identifier for the Verifiable Credential. Mandatory if mosip.certify.plugin-mode is set to ‘DataProvider’ during creation.
+          description: |-
+            Base64 encoded template identifier for the Verifiable Credential. Mandatory if mosip.certify.plugin-mode is set to ‘DataProvider’ during creation.
+
+            For mso_mdoc in DataProvider plugin mode, Add and Update reject a template whose validityInfo dates are not the ${_signed}, ${_validFrom} and ${_validUntil} placeholders, whose explicit __cbor_tag is not 0 or 1004, or, for an mDL (org.iso.18013.5.1.mDL), that lacks an ISO/IEC 18013-5 mandatory element (mdl_mandatory_fields_missing) or declares one twice. At issuance, before signing, mDL dates, driving_privileges and byte strings (portrait as JPEG or JPEG2000) are checked; an invalid value fails with mdoc_template_processing_failed.
+            Templates that cannot be parsed before Velocity rendering are not checked for mandatory mDL elements. The rendered mDL is not checked for mandatory elements at issuance.
+
+            See the full rules in [Credential Issuer Configuration](https://github.com/inji/inji-certify/blob/develop/docs/technical_docs/Credential_Issuer_Configuration.md#mso_mdoc-templates).
         credentialConfigKeyId:
           type: string
           description: Unique key identifier for the credential configuration.
@@ -1568,10 +1629,10 @@ components:
           description: URL of the Decentralized Identifier (DID) document. Mandatory for DataProvider plugin mode.
         keyManagerAppId:
           type: string
-          description: Application ID for the key manager used in signing. Required for DataProvider plugin mode.
+          description: Application ID for the key manager used in signing. Required for DataProvider plugin mode. For ldp_vc, and for mso_mdoc in DataProvider plugin mode, keyManagerAppId and keyManagerRefId must be one of the pairs mosip.certify.signature-algo.key-alias-mapper gives for signatureAlgo, otherwise rejected with key_chooser_app_ref_not_found; an mso_mdoc configuration has no default key.
         keyManagerRefId:
           type: string
-          description: Reference ID for the key manager. Applicable for DataProvider plugin mode.
+          description: Reference ID for the key manager. Applicable for DataProvider plugin mode. Checked together with keyManagerAppId; it may be empty when the key-alias-mapper pair's is.
         signatureAlgo:
           description: |-
             In DataProvider plugin mode, mandatory on Add and Update for every credential format; a missing or empty value is rejected, and nothing is filled in from the deployment configuration. It is the algorithm the credential is signed with, and the signing key is selected by it through mosip.certify.signature-algo.key-alias-mapper.
@@ -1691,7 +1752,7 @@ components:
         proof_signing_alg_values_supported:
           type: array
           minItems: 1
-          description: 'Mandatory. Must be a subset of the algorithms declared for this proof type in mosip.certify.credential-config.proof-types-supported; a value outside that set is rejected with unsupported_proof_signing_alg. A missing, null or empty value is rejected with invalid_request. A value listed more than once is stored once.'
+          description: 'Mandatory. Must be a subset of the algorithms declared for this proof type in mosip.certify.credential-config.proof-types-supported; a value outside that set is rejected with unsupported_proof_signing_alg. For mso_mdoc the proof key becomes the mDL device key, which must be an EC key on P-256, so only ES256 is accepted (ISO/IEC 18013-5, 9.1.3.4); any other declared algorithm is rejected with unsupported_proof_signing_alg. A missing, null or empty value is rejected with invalid_request. A value listed more than once is stored once.'
           items:
             type: string
     CredentialConfigResponse:
@@ -1963,12 +2024,23 @@ components:
     CredentialRequest:
       type: object
       required:
-        - credential_configuration_id
         - proofs
       properties:
         credential_configuration_id:
           type: string
-          description: Identifier of the credential configuration.
+          description: |
+            Identifier of the credential configuration. Required, because this credential issuer
+            never returns credential_identifiers in a token response (OpenID4VCI 1.0, section 8.2).
+            Must not be sent together with credential_identifier.
+        credential_identifier:
+          type: string
+          description: |
+            Identifier of a credential dataset from the token response's authorization_details
+            (OpenID4VCI 1.0, section 8.2). This credential issuer never returns credential_identifiers,
+            so a non-blank credential_identifier sent without credential_configuration_id is answered
+            with unknown_credential_identifier. A request with neither credential_configuration_id nor
+            credential_identifier, with a blank one, or with both is answered with
+            invalid_credential_request.
 
         proofs:
           type: object
@@ -2024,11 +2096,6 @@ components:
           type: string
         error_description:
           type: string
-        c_nonce:
-          type: string
-        c_nonce_expires_in:
-          type: integer
-          format: int32
     ResponseWrapperKeyPairGenerateResponseDto:
       type: object
       properties:
@@ -2172,6 +2239,9 @@ components:
         credential_endpoint:
           type: string
           description: The API endpoint URL where clients can request credential issuance.
+        nonce_endpoint:
+          type: string
+          description: The API endpoint URL where clients obtain a c_nonce for key proofs. Present only when mosip.certify.allow-c-nonce is true.
         credential_configurations_supported:
           type: object
           description: Map of Verifiable Credential level configuration information.
@@ -2186,23 +2256,8 @@ components:
         scope:
           type: string
           description: The OAuth2 scope value associated with this credential configuration.
-        claims:
-          type: object
-          description: Map of claim definitions for the credential (used for mso_mdoc and dc+sd-jwt).
-          additionalProperties:
-            type: object
-        display:
-          type: array
-          description: 'List of localized display information for the credential (name, description, logo, etc.).'
-          items:
-            type: object
-            additionalProperties:
-              type: object
-        order:
-          type: array
-          description: List specifying the display order of claims or fields in the credential.
-          items:
-            type: string
+        credential_metadata:
+          $ref: '#/components/schemas/CredentialMetadataDTO'
         doctype:
           type: string
           description: 'Document type identifier, used for mDL/mDoc credentials.'
@@ -2227,6 +2282,33 @@ components:
           $ref: '#/components/schemas/CredentialDefinition'
         vct:
           type: string
+    CredentialMetadataDTO:
+      type: object
+      description: Information for displaying the credential and its claims in a wallet.
+      properties:
+        display:
+          type: array
+          description: 'Localized display information for the credential (name, logo, colours).'
+          items:
+            $ref: '#/components/schemas/MetaDataDisplayDTO'
+        claims:
+          type: array
+          description: The credential's claims and how each is displayed.
+          items:
+            type: object
+            properties:
+              path:
+                type: array
+                description: 'Path to the claim in the credential. For mso_mdoc, the namespace followed by the element identifier.'
+                items:
+                  type: string
+              mandatory:
+                type: boolean
+                description: Whether the issuer always includes the claim. Left out when false.
+              display:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Display'
     OAuthAuthorizationServerMetadataDTO:
       type: object
       required:
@@ -2350,8 +2432,7 @@ components:
             id:
               type: string
               nullable: true
-              description: 'The identifier for the credential status entry itself (e.g., https://example.com/status/1#123). Optional, system may generate/manage.'
-              format: uri
+              description: 'Optional. If sent, it must equal statusListCredential.'
             type:
               type: string
               nullable: true
@@ -2368,8 +2449,7 @@ components:
             statusListCredential:
               type: string
               nullable: true
-              description: The URL/ID of the Status List VC document to use. Required if using StatusList.
-              format: uri
+              description: 'The UUID of the Status List Credential (status_list_credential.id), not the status list URL.'
           required:
             - statusListIndex
             - statusListCredential
@@ -2503,9 +2583,9 @@ components:
     Logo:
       type: object
       properties:
-        url:
+        uri:
           type: string
-          description: The URL of the logo image.
+          description: The URI of the logo image.
         alt_text:
           type: string
           description: 'Alternative text for the logo, used for accessibility.'
@@ -2673,8 +2753,6 @@ components:
         - access_token
         - token_type
         - expires_in
-        - c_nonce
-        - c_nonce_expires_in
       properties:
         access_token:
           type: string
@@ -2689,12 +2767,6 @@ components:
           example: 3600
         scope:
           type: string
-        c_nonce:
-          type: string
-          description: Nonce for credential issuance key proofs
-        c_nonce_expires_in:
-          type: integer
-          example: 86400
     TokenError:
       type: object
       properties:

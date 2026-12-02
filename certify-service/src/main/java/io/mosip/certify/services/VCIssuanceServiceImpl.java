@@ -66,6 +66,7 @@ public class VCIssuanceServiceImpl implements VCIssuanceService {
         if(!parsedAccessToken.isActive())
             throw new NotAuthenticatedException();
 
+        VCIssuanceUtil.validateCredentialRequestIds(credentialRequest);
         String scopeClaim = (String) parsedAccessToken.getClaims().getOrDefault("scope", "");
         CredentialConfigurationSupported credentialConfigurationSupported = null;
         CredentialIssuerMetadataDTO credentialIssuerMetadataDTO = credentialConfigurationService.fetchCredentialIssuerMetadata();
@@ -116,10 +117,7 @@ public class VCIssuanceServiceImpl implements VCIssuanceService {
                         auditWrapper.logAudit(Action.NONCE_VALIDATION, ActionStatus.SUCCESS,
                                 AuditHelper.buildAuditDto(validCNonce, "cNonce"), null);
                     }
-                    String keyMaterial = proofValidator.getKeyMaterial(proofValue);
-                    if (keyMaterial != null) {
-                        holderIds.add(keyMaterial);
-                    }
+                    holderIds.add(proofValidator.getHolderKey(proofValue).did());
                 } catch (CertifyException e) {
                     auditWrapper.logAudit(Action.PROOF_VALIDATION, ActionStatus.ERROR,
                             AuditHelper.buildAuditDto(accessTokenHash, "accessTokenHash"), e);
@@ -171,7 +169,10 @@ public class VCIssuanceServiceImpl implements VCIssuanceService {
                     throw new CertifyException(VCIErrorConstants.UNSUPPORTED_CREDENTIAL_FORMAT, "Invalid or unsupported VC format requested.");
             }
         } catch (VCIExchangeException e) {
-            throw new CertifyException(e.getErrorCode());
+            // The plugin's reason becomes the error_description; a bare code would only repeat the error field.
+            String description = e.getErrorMessage() != null && !e.getErrorMessage().isBlank()
+                    ? e.getErrorMessage() : "The issuer could not issue the requested credential.";
+            throw new CertifyException(e.getErrorCode(), description);
         }
 
         if(vcResult != null && vcResult.getCredential() != null)
